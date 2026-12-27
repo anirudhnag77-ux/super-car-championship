@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Super Car Championship</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#121c2d;--accent:#35d0ff;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#172943,#080d18 65%);color:#f4f7fb;font-family:system-ui,Arial,sans-serif;min-height:100vh}
+.wrap{max-width:1000px;margin:auto;padding:14px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,34px);margin:5px 0;color:var(--accent)}.sub{color:#a9bad0;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.stat,.panel{background:linear-gradient(145deg,#17263b,#101827);border:1px solid #2b405d;border-radius:14px;padding:10px;text-align:center}.stat b{display:block;font-size:20px;color:var(--gold)}.stat span{font-size:11px;color:#a9bad0}
+.gamebox{position:relative;border:2px solid #38516e;border-radius:16px;overflow:hidden;background:#151c25;box-shadow:0 15px 40px #0008}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.overlay{position:absolute;inset:0;background:#07101bdc;display:flex;align-items:center;justify-content:center;padding:18px;text-align:center}.overlay.hidden{display:none}.modal{max-width:440px;width:100%;background:#142239;border:1px solid #456080;border-radius:18px;padding:20px}.modal h2{margin:0 0 8px;color:var(--gold)}.modal p{color:#c4d2e3;font-size:14px;line-height:1.45}
+button,select{border:1px solid #426080;border-radius:10px;background:#203653;color:white;padding:10px 13px;font-weight:700;font-size:14px}
+button{cursor:pointer}button:active{transform:scale(.97)}.primary{background:linear-gradient(90deg,#008ec2,#2867d8);border:0}.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+.panels{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;margin-top:10px}.panel{text-align:left}.panel h3{margin:0 0 9px;font-size:15px;color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row label{font-size:13px;color:#b8c8da}.row select{flex:1;min-width:150px}
+.garage{display:flex;gap:7px;flex-wrap:wrap}.carpick{font-size:12px;padding:8px}.carpick.active{outline:2px solid var(--gold);background:#41506a}
+.touch{display:flex;justify-content:space-between;gap:12px;margin-top:10px}.touch button{width:25%;min-height:54px;font-size:20px;background:#1b3452}.touch .go{background:#087e65}.touch .brake{background:#8a3d38}
+.note{font-size:12px;color:#9fb1c7;text-align:center;margin:12px 0}
+@media(max-width:620px){.stats{grid-template-columns:repeat(2,1fr)}.panels{grid-template-columns:1fr}.wrap{padding:9px}.touch button{width:25%;padding:8px 2px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top"><div><h1>🏁 SUPER CAR CHAMPIONSHIP</h1><div class="sub">30 rivals • Car garage • 3 difficulty modes</div></div><button id="pauseBtn">Ⅱ Pause</button></div>
+ <div class="stats">
+  <div class="stat"><b id="score">0</b><span>SCORE</span></div>
+  <div class="stat"><b id="distance">0 m</b><span>DISTANCE</span></div>
+  <div class="stat"><b id="overtakes">0</b><span>OVERTAKES</span></div>
+  <div class="stat"><b id="best">0</b><span>BEST SCORE</span></div>
+ </div>
+ <div class="gamebox">
+  <canvas id="game" width="800" height="520" aria-label="Car racing game"></canvas>
+  <div class="overlay" id="overlay"><div class="modal">
+   <h2 id="modalTitle">Race शुरू करें!</h2>
+   <p id="modalText">अपनी कार और difficulty चुनें। सड़क पर दूसरी कारों से बचते हुए आगे निकलें।</p>
+   <button class="primary" id="startBtn">START RACE ▶</button>
+  </div></div>
+ </div>
+ <div class="touch">
+  <button id="leftBtn">◀</button><button class="brake" id="brakeBtn">BRAKE</button><button class="go" id="gasBtn">GAS</button><button id="rightBtn">▶</button>
+ </div>
+ <div class="panels">
+  <div class="panel"><h3>🚘 CAR GARAGE</h3><div class="garage" id="garage"></div></div>
+  <div class="panel"><h3>⚙️ RACE SETTINGS</h3><div class="row"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Easy</option><option value="hard" selected>Hard</option><option value="extreme">Extreme Hard</option></select></div>
+   <p class="sub">Keyboard: ← → या A/D से मुड़ें, ↑/W से तेज़, ↓/S से ब्रेक। मोबाइल पर नीचे दिए बटन दबाएँ।</p>
+  </div>
+ </div>
+ <div class="controls"><button id="restartBtn">↻ Restart</button><button id="soundBtn">🔊 Sound: Off</button></div>
+ <div class="note">यह एक 2D arcade racing game prototype है। यह असली 3D गेम इंजन नहीं है।</div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const cars=['Lamborghini Aventador','Toyota Supra MK5','Bugatti Chiron','Ferrari SF90','Nissan GT-R','McLaren 720S','Porsche 911','Koenigsegg Jesko'];
+const colors=['#f5c400','#26b8e8','#e84b4b','#f2f2f2','#7d7dff','#f18b35','#50c878','#d85be8'];
+let selected=0, running=false, paused=false, over=false, sound=false;
+let playerX=400,playerY=414,traffic=[],distance=0,score=0,overtakes=0,speed=5,roadOffset=0,last=0,spawn=0;
+let best=Number(localStorage.getItem('scc_best')||0),keys={},touch={left:false,right:false,gas:false,brake:false};
+const modes={easy:{speed:4.3,spawn:1.0,finish:30000,traffic:3},hard:{speed:6.0,spawn:.68,finish:18000,traffic:5},extreme:{speed:7.2,spawn:.48,finish:14000,traffic:7}};
+$('best').textContent=best;
+cars.forEach((name,i)=>{let b=document.createElement('button');b.className='carpick'+(i===0?' active':'');b.textContent=name;b.onclick=()=>{selected=i;document.querySelectorAll('.carpick').forEach((x,j)=>x.classList.toggle('active',j===i));draw()};$('garage').appendChild(b)});
+function reset(){playerX=400;traffic=[];distance=0;score=0;overtakes=0;speed=modes[$('difficulty').value].speed;roadOffset=0;spawn=0;over=false;paused=false;running=true;$('overlay').classList.add('hidden');$('pauseBtn').textContent='Ⅱ Pause';updateStats();last=performance.now();requestAnimationFrame(loop)}
+function updateStats(){$('score').textContent=Math.floor(score).toLocaleString('en-IN');$('distance').textContent=Math.floor(distance)+' m';$('overtakes').textContent=overtakes;$('best').textContent=best}
+function car(x,y,color,scale=1,player=false){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ ctx.fillStyle='#05080d';ctx.fillRect(-24,-28,48,58);ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(-20,-34,40,66,9);ctx.fill();
+ ctx.fillStyle='#101c2a';ctx.beginPath();ctx.roundRect(-14,-20,28,22,5);ctx.fill();ctx.fillStyle='#9bd9ef';ctx.fillRect(-12,-17,24,7);
+ ctx.fillStyle='#ffe7a0';ctx.fillRect(-15,25,8,4);ctx.fillRect(7,25,8,4);ctx.fillStyle='#202b39';ctx.fillRect(-23,-18,5,14);ctx.fillRect(18,-18,5,14);
+ if(player){ctx.fillStyle='#fff';ctx.fillRect(-3,8,6,7)}ctx.restore()}
+function draw(){
+ const w=800,h=520;ctx.clearRect(0,0,w,h);ctx.fillStyle='#28633d';ctx.fillRect(0,0,w,h);
+ const roadL=190,roadW=420;ctx.fillStyle='#343b45';ctx.fillRect(roadL,0,roadW,h);
+ ctx.fillStyle='#d9dce0';ctx.fillRect(roadL+8,0,5,h);ctx.fillRect(roadL+roadW-13,0,5,h);
+ ctx.strokeStyle='#e9e9e9';ctx.lineWidth=5;ctx.setLineDash([32,28]);ctx.lineDashOffset=-roadOffset;for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(roadL+i*roadW/4,0);ctx.lineTo(roadL+i*roadW/4,h);ctx.stroke()}ctx.setLineDash([]);
+ for(let y=(roadOffset%80)-80;y<h;y+=80){ctx.fillStyle='#f7d35b';ctx.fillRect(roadL-17,y,8,34);ctx.fillRect(roadL+roadW+9,y,8,34)}
+ traffic.forEach(t=>car(t.x,t.y,t.color,.82));car(playerX,playerY,colors[selected],1.05,true);
+ if(!running){ctx.fillStyle='#fff';ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillText('READY TO RACE?',400,80)}
+}
+function spawnCar(){const lanes=[242,347,452,557],lane=Math.floor(Math.random()*lanes.length);traffic.push({x:lanes[lane],y:-60,color:colors[Math.floor(Math.random()*colors.length)],passed:false})}
+function endRace(won){running=false;over=true;let bonus=won?5000:0;score+=bonus;if(score>best){best=Math.floor(score);localStorage.setItem('scc_best',best)}updateStats();$('modalTitle').textContent=won?'🏆 CHAMPION!':'💥 RACE OVER';$('modalText').textContent=won?'शानदार! आपने championship पूरी कर ली। आपका finish bonus +5000 है।':'दूसरी कार से टक्कर हो गई। फिर से कोशिश करें और अपना score बढ़ाएँ!';$('startBtn').textContent='RACE AGAIN ▶';$('overlay').classList.remove('hidden');draw()}
+function loop(now){if(!running||paused)return;let dt=Math.min((now-last)/16.67,2);last=now;const mode=modes[$('difficulty').value];
+ let accel=touch.gas||keys.ArrowUp||keys.w?1:0,brake=touch.brake||keys.ArrowDown||keys.s?1:0;
+ speed=Math.max(2.5,Math.min(mode.speed+2, speed+(accel?.11:-.025)*dt-(brake?.17:0)*dt));
+ let steer=(touch.left||keys.ArrowLeft||keys.a?-1:0)+(touch.right||keys.ArrowRight||keys.d?1:0);
+ playerX+=steer*5.4*dt;playerX=Math.max(218,Math.min(582,playerX));roadOffset+=speed*dt;distance+=speed*dt*.55;score+=speed*dt*.16;
+ spawn+=dt;if(spawn>mode.spawn*60){spawnCar();spawn=0}
+ traffic.forEach(t=>{t.y+=(speed+1.3)*dt;if(!t.passed&&t.y>playerY+20){t.passed=true;overtakes++;score+=250}if(Math.abs(t.x-playerX)<34&&Math.abs(t.y-playerY)<48){endRace(false)}});
+ traffic=traffic.filter(t=>t.y<590);if(!running)return;
+ if(distance>=mode.finish){endRace(true);return}
+ updateStats();draw();requestAnimationFrame(loop)}
+$('startBtn').onclick=reset;$('restartBtn').onclick=reset;
+$('pauseBtn').onclick=()=>{if(!running)return;paused=!paused;$('pauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';if(!paused){last=performance.now();requestAnimationFrame(loop)}};
+$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent=sound?'🔊 Sound: On':'🔊 Sound: Off'};
+function bindHold(id,key){let el=$(id);const on=e=>{e.preventDefault();touch[key]=true},off=e=>{e.preventDefault();touch[key]=false};el.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,off))}
+bindHold('leftBtn','left');bindHold('rightBtn','right');bindHold('gasBtn','gas');bindHold('brakeBtn','brake');
+window.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+window.addEventListener('blur',()=>{keys={};touch={left:false,right:false,gas:false,brake:false}});
+draw();
+})();
+</script>
+</body></html>
